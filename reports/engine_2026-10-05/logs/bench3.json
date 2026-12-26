@@ -1,0 +1,92 @@
+{
+ "requests": 216,
+ "variants": {
+  "new2": {
+   "modes": {
+    "1": {
+     "wall_s": 40.27,
+     "tokenize_ms": 827.8,
+     "model_ms": 39425.2,
+     "batches": 216.0,
+     "input_tokens": 413493.0,
+     "padded_tokens": 413493.0,
+     "max_abs_score_diff": 0.0,
+     "mean_abs_score_diff": 0.0,
+     "decisions_changed": 0,
+     "decisions": 1205
+    },
+    "4": {
+     "wall_s": 39.99,
+     "tokenize_ms": 804.4,
+     "model_ms": 39175.2,
+     "batches": 78.0,
+     "input_tokens": 413493.0,
+     "padded_tokens": 560372.0,
+     "max_abs_score_diff": 0.1809,
+     "mean_abs_score_diff": 0.01238,
+     "decisions_changed": 2,
+     "decisions": 1205
+    }
+   },
+   "tiny_request_ms": 73.81
+  },
+  "new3": {
+   "modes": {
+    "1": {
+     "wall_s": 40.11,
+     "tokenize_ms": 821.0,
+     "model_ms": 39272.1,
+     "batches": 216.0,
+     "input_tokens": 413493.0,
+     "padded_tokens": 413493.0,
+     "max_abs_score_diff": 0.0,
+     "mean_abs_score_diff": 0.0,
+     "decisions_changed": 0,
+     "decisions": 1205
+    },
+    "4": {
+     "wall_s": 39.39,
+     "tokenize_ms": 808.6,
+     "model_ms": 38573.5,
+     "batches": 78.0,
+     "input_tokens": 413493.0,
+     "padded_tokens": 560372.0,
+     "max_abs_score_diff": 0.1809,
+     "mean_abs_score_diff": 0.01238,
+     "decisions_changed": 2,
+     "decisions": 1205
+    }
+   },
+   "tiny_request_ms": 73.11
+  },
+  "new4": {
+   "modes": {
+    "1": {
+     "wall_s": 38.03,
+     "tokenize_ms": 809.6,
+     "model_ms": 37204.2,
+     "batches": 216.0,
+     "input_tokens": 413493.0,
+     "padded_tokens": 413493.0,
+     "max_abs_score_diff": 0.1476,
+     "mean_abs_score_diff": 0.0154,
+     "decisions_changed": 2,
+     "decisions": 1205
+    },
+    "4": {
+     "wall_s": 36.98,
+     "tokenize_ms": 799.3,
+     "model_ms": 36166.5,
+     "batches": 78.0,
+     "input_tokens": 413493.0,
+     "padded_tokens": 560372.0,
+     "max_abs_score_diff": 0.14,
+     "mean_abs_score_diff": 0.01549,
+     "decisions_changed": 2,
+     "decisions": 1205
+    }
+   },
+   "tiny_request_ms": 71.93
+  }
+ }
+}

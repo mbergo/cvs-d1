@@ -1,0 +1,6 @@
+first image request (loads the vision tower): 4026 ms
+request                                   median ms   p90 ms  cpu prep   model  tokens
+text, 1 question                                 73       74         0      72     132
+image, 1 yes/no                                  97      102         9      88     239
+image, 12-way choice                            114      117        10     104     472
+image, 1 yes/no + 12-way + 3 more               116      118        10     105     568

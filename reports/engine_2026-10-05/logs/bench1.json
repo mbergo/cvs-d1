@@ -1,0 +1,200 @@
+{
+ "requests": 324,
+ "variants": {
+  "v0": {
+   "modes": {
+    "1": {
+     "wall_s": 82.63,
+     "tokenize_ms": 1531.6,
+     "model_ms": 81001.1,
+     "batches": 324.0,
+     "input_tokens": 552853.0,
+     "padded_tokens": 552853.0,
+     "max_abs_score_diff": 0.0,
+     "mean_abs_score_diff": 0.0,
+     "decisions_changed": 0,
+     "decisions": 1793
+    },
+    "4": {
+     "wall_s": 85.07,
+     "tokenize_ms": 1440.0,
+     "model_ms": 83581.0,
+     "batches": 108.0,
+     "input_tokens": 552853.0,
+     "padded_tokens": 746043.0,
+     "max_abs_score_diff": 0.1552,
+     "mean_abs_score_diff": 0.01394,
+     "decisions_changed": 3,
+     "decisions": 1793
+    }
+   },
+   "tiny_request_ms": 131.83,
+   "profile_1": {
+    "pack": 9.647,
+    "embed": 0.021,
+    "norms": 4.049,
+    "chunk_rule": 16.006,
+    "bucketed_rule": 23.818,
+    "deltanet": 52.891,
+    "mlp": 13.829,
+    "attention": 8.147,
+    "score": 90.12,
+    "total": 91.767,
+    "tokenize_and_trees": 1.543,
+    "kernel_glue": 7.811,
+    "deltanet_rest": 29.073,
+    "forward_rest": 1.536,
+    "calls": {
+     "pack": 324,
+     "embed": 324,
+     "norms": 20736,
+     "chunk_rule": 23328,
+     "bucketed_rule": 23328,
+     "deltanet": 7776,
+     "mlp": 10368,
+     "attention": 2592,
+     "score": 324
+    }
+   },
+   "profile_4": {
+    "pack": 9.55,
+    "embed": 0.011,
+    "norms": 5.531,
+    "chunk_rule": 10.397,
+    "bucketed_rule": 18.525,
+    "deltanet": 43.285,
+    "mlp": 17.338,
+    "attention": 10.291,
+    "score": 87.19,
+    "total": 88.684,
+    "tokenize_and_trees": 1.414,
+    "kernel_glue": 8.128,
+    "deltanet_rest": 24.76,
+    "forward_rest": 1.183,
+    "calls": {
+     "pack": 108,
+     "embed": 108,
+     "norms": 6912,
+     "chunk_rule": 7776,
+     "bucketed_rule": 7776,
+     "deltanet": 2592,
+     "mlp": 3456,
+     "attention": 864,
+     "score": 108
+    }
+   }
+  },
+  "v1": {
+   "modes": {
+    "1": {
+     "wall_s": 71.34,
+     "tokenize_ms": 1393.3,
+     "model_ms": 69927.0,
+     "batches": 324.0,
+     "input_tokens": 552853.0,
+     "padded_tokens": 552853.0,
+     "max_abs_score_diff": 0.1188,
+     "mean_abs_score_diff": 0.01404,
+     "decisions_changed": 3,
+     "decisions": 1793
+    },
+    "4": {
+     "wall_s": 73.01,
+     "tokenize_ms": 1362.4,
+     "model_ms": 71632.8,
+     "batches": 108.0,
+     "input_tokens": 552853.0,
+     "padded_tokens": 746043.0,
+     "max_abs_score_diff": 0.164,
+     "mean_abs_score_diff": 0.01572,
+     "decisions_changed": 4,
+     "decisions": 1793
+    }
+   },
+   "tiny_request_ms": 134.6
+  },
+  "new": {
+   "modes": {
+    "1": {
+     "wall_s": 66.92,
+     "tokenize_ms": 1410.6,
+     "model_ms": 65493.3,
+     "batches": 324.0,
+     "input_tokens": 552853.0,
+     "padded_tokens": 552853.0,
+     "max_abs_score_diff": 0.1846,
+     "mean_abs_score_diff": 0.01582,
+     "decisions_changed": 4,
+     "decisions": 1793
+    },
+    "4": {
+     "wall_s": 63.36,
+     "tokenize_ms": 1379.8,
+     "model_ms": 61962.1,
+     "batches": 108.0,
+     "input_tokens": 552853.0,
+     "padded_tokens": 746043.0,
+     "max_abs_score_diff": 0.142,
+     "mean_abs_score_diff": 0.01604,
+     "decisions_changed": 5,
+     "decisions": 1793
+    }
+   },
+   "tiny_request_ms": 87.42,
+   "profile_1": {
+    "pack": 1.053,
+    "embed": 0.017,
+    "norms": 4.014,
+    "chunk_rule": 15.85,
+    "bucketed_rule": 23.718,
+    "deltanet": 47.832,
+    "mlp": 13.891,
+    "attention": 5.752,
+    "score": 74.216,
+    "total": 75.659,
+    "tokenize_and_trees": 1.406,
+    "kernel_glue": 7.868,
+    "deltanet_rest": 24.114,
+    "forward_rest": 1.657,
+    "calls": {
+     "pack": 324,
+     "embed": 324,
+     "norms": 20736,
+     "chunk_rule": 23328,
+     "bucketed_rule": 23328,
+     "deltanet": 7776,
+     "mlp": 10368,
+     "attention": 2592,
+     "score": 324
+    }
+   },
+   "profile_4": {
+    "pack": 0.924,
+    "embed": 0.008,
+    "norms": 3.411,
+    "chunk_rule": 10.366,
+    "bucketed_rule": 18.503,
+    "deltanet": 39.954,
+    "mlp": 12.953,
+    "attention": 7.069,
+    "score": 65.291,
+    "total": 66.69,
+    "tokenize_and_trees": 1.376,
+    "kernel_glue": 8.137,
+    "deltanet_rest": 21.451,
+    "forward_rest": 0.973,
+    "calls": {
+     "pack": 108,
+     "embed": 108,
+     "norms": 6912,
+     "chunk_rule": 7776,
+     "bucketed_rule": 7776,
+     "deltanet": 2592,
+     "mlp": 3456,
+     "attention": 864,
+     "score": 108
+    }
+   }
+  }
+ }
+}

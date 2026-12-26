@@ -1,0 +1,21 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+runs/
+*.log
+site/
+tmp/
+data/all.jsonl.gz
+
+# image test set, 114 MB per copy: rebuild with scripts/data/build_eval_pets.py (pinned HF revision)
+/data/eval_pets.jsonl
+/data/ova/eval_pets.jsonl
+/data/pets_train.jsonl
+/data/images_v1/
+/data/eval_images_v1.jsonl
+/data/ova/eval_images_v1.jsonl
+/data/ova/eval_pets100.jsonl
+/data/eval_images_heldout.jsonl
+/data/ova/eval_images_heldout.jsonl
+/data/ova/eval2_rev.jsonl
