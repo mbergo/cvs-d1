@@ -1,0 +1,36 @@
+# cvs-d1 server on the Gemma 4 E4B base, one NVIDIA GPU (an L4 with 24 GB is enough): Jev's decisions API, no Qwen weights.
+#   export HF_TOKEN=...   # an account that accepted the Gemma licence; used at build time only, never stored in the image
+#   docker build -f deploy/Dockerfile.gemma --secret id=hf_token,env=HF_TOKEN -t cvs-d1-gemma .
+#   docker run --gpus all -p 8000:8000 -e CVS_D1_API_KEYS=my-key cvs-d1-gemma
+#   docker run --gpus all -p 8000:8000 -e CVS_D1_API_KEYS=my-key -v $PWD/runs/gemma_e4b/adapter:/adapter:ro cvs-d1-gemma
+# The base is baked in and the container runs offline (HF_HUB_OFFLINE=1): it never downloads at start, so a cold start is
+# the model load only. A LoRA trained with scripts/train/gemma_e4b.sh is mounted at /adapter; without one it serves the
+# bare base. The server refuses to start without CVS_D1_API_KEYS (CVS_D1_ALLOW_OPEN=1 overrides, for a private network).
+FROM nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04
+
+ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy HF_HOME=/models
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
+COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /uvx /usr/local/bin/
+
+WORKDIR /app
+COPY pyproject.toml uv.lock README.md LICENSE ./
+RUN uv sync --frozen --no-dev --no-install-project --extra serve --extra gpu
+COPY src ./src
+RUN uv sync --frozen --no-dev --extra serve --extra gpu
+
+# the base model at the revision the numbers in reports/competitors/eval_local were measured on
+ARG GEMMA_REPO=google/gemma-4-E4B-it
+ARG GEMMA_REVISION=4ecc2ba63bcac23ba4a767fc87025b1450f84c9c
+RUN --mount=type=secret,id=hf_token HF_TOKEN="$(cat /run/secrets/hf_token)" uv run --no-sync python -c "\
+from huggingface_hub import snapshot_download, HfApi; \
+assert HfApi().model_info('${GEMMA_REPO}').sha == '${GEMMA_REVISION}', 'main moved: review the new revision, then update GEMMA_REVISION'; \
+snapshot_download('${GEMMA_REPO}')"
+
+COPY deploy/entrypoint-gemma.sh /usr/local/bin/entrypoint-gemma.sh
+RUN chmod +x /usr/local/bin/entrypoint-gemma.sh && useradd --create-home --uid 10001 cvsd1 && chown -R cvsd1 /app /models
+USER cvsd1
+ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PORT=8000
+
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=300s CMD curl -fs localhost:${PORT}/health || exit 1
+ENTRYPOINT ["entrypoint-gemma.sh"]

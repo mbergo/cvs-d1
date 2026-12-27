@@ -3,6 +3,8 @@
 !pyproject.toml
 !uv.lock
 !README.md
+!LICENSE
+!deploy/entrypoint-gemma.sh
 !src/
 !weights/cvs_d1_4b/
 **/__pycache__

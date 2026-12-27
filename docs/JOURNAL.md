@@ -83,6 +83,17 @@ The tree and custom-model GPU runs and the unknown boxes are not in this table y
 
 ## Log
 
+### 2026-12-27: Gemma 4 E4B measured as the non-Qwen base; deploy and training files added, none of them run
+
+- **Measured** (Claude, at the user's request), on a private Hugging Face ZeroGPU Space, the 398 questions of
+  `data/eval.jsonl`: Gemma 4 E4B with no adapter, through this repository's server code, 86.9%; the released
+  Qwen3.5-4B adapter 92.0%; Von 47.7% of its first 111. FLock this-that-model is Qwen inside and did not finish. The
+  Google Decision Maker runner has no result. Report, scorer and raw rows: `reports/competitors/eval_local/`.
+- **Added, never built or run**: `deploy/Dockerfile.gemma` and `deploy/entrypoint-gemma.sh` (server with the Gemma
+  base inside; refuses to start without an API key), `scripts/train/gemma_e4b.sh` (LoRA training on E4B; checks the
+  86.9% baseline first and stops if it differs). `.dockerignore` lets `LICENSE` and the entrypoint into the image.
+- **Open**: `LICENSE` is not tracked in this checkout and the Dockerfile copies it. No Gemma adapter exists yet.
+
 ### 2026-12-26: brand renamed to cvs-d1; Gemma 4 as a second base (code only, nothing run on a GPU)
 
 - **Rename** (Claude, at the user's request): `selfjev` → `cvs-d1` (dist, CLI, model names, home `~/.cvs-d1`) /
