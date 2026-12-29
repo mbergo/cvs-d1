@@ -503,7 +503,7 @@ func (r *run) feed(ctx context.Context, done *doneSet) error {
 						}
 					case len(obj["question"]) > 0 && len(obj["state"]) > 0:
 						var q map[string]json.RawMessage
-						if json.Unmarshal(obj["question"], &q) != nil {
+						if json.Unmarshal(obj["question"], &q) != nil || q == nil { // `null` unmarshals to a nil map
 							r.invalid.Add(1)
 							r.errLine(ref, 0, "`question` is not a JSON object", true)
 							break

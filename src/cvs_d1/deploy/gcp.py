@@ -240,6 +240,16 @@ def _pack_source(ref: str, out: Path, repo=None) -> str:
     return sha
 
 
+def _default_project() -> str | None:
+    """The project the gcloud CLI is set to (`gcloud config set project ...`), or None when there is none."""
+    try:
+        r = subprocess.run(["gcloud", "config", "get-value", "project"], text=True, capture_output=True)
+    except OSError:  # no gcloud on this machine
+        return None
+    value = r.stdout.strip()
+    return value if not r.returncode and value and value != "(unset)" else None
+
+
 def _upload(g: Runner, name, project, bucket, ref, tmp: Path) -> tuple[str, str]:
     """Create the bucket if missing and put the source archive in it; returns (gs:// url, commit)."""
     bucket = bucket or f"gs://{project}-cvs-d1"
@@ -299,8 +309,9 @@ def up(
     dry_run=False,
 ):
     """Launch one VM with one GPU; returns the deployment record (endpoint, key, commands). Raises if `name` exists."""
+    project = project or _default_project()
     if not project:
-        raise SystemExit("--project is required (or set a default: gcloud config set project ...)")
+        raise SystemExit("no project: pass --project, set CLOUDSDK_CORE_PROJECT, or run `gcloud config set project ...`")
     if _state(name).exists() and not dry_run:
         raise SystemExit(f"deployment '{name}' exists ({_state(name)}); `cvs-d1 deploy gcp down --name {name}` first")
     machine = machine_for(machine_type, accelerator, size, base, spot)
@@ -399,8 +410,9 @@ def group_up(
     (docs/gcp_runbook.md). VMs take traffic only from Google's load balancer; clients reach the balancer's address, and
     the API key still applies. Fine-tuning is not offered on a fleet: a job would train on one VM and its model would
     exist only there."""
+    project = project or _default_project()
     if not project:
-        raise SystemExit("--project is required (or set a default: gcloud config set project ...)")
+        raise SystemExit("no project: pass --project, set CLOUDSDK_CORE_PROJECT, or run `gcloud config set project ...`")
     if _state(name).exists() and not dry_run:
         raise SystemExit(f"deployment '{name}' exists ({_state(name)}); `cvs-d1 deploy gcp group down --name {name}` first")
     if not 0 < min_replicas <= max_replicas:

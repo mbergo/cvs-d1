@@ -698,10 +698,11 @@ func TestInvalidInputLinesAreReportedWithTheirLineNumber(t *testing.T) {
 		`{"questions":{"a":{"type":"noul","instructions":"x"}}}`+"\n", // no state
 		`{"state":"s","question":"not an object"}`+"\n",
 		`[1,2,3]`+"\n",
+		`{"state":"s","question":null}`+"\n", // once stopped the whole run: null became a nil map that was then written to
 		`{"id":"last","state":"sx-7","questions":{"a":{"type":"noul","instructions":"x"}}}`) // no newline at the end of the file
 	sum := mustRun(t, cfgFor(s, out, in), 1)
 	bad := rows(t, out+".errors.jsonl")
-	if len(bad) != 4 || sum.LinesInvalid != 4 || sum.LinesOK != 3 || s.requests.Load() != 3 {
+	if len(bad) != 5 || sum.LinesInvalid != 5 || sum.LinesOK != 3 || s.requests.Load() != 3 {
 		t.Fatalf("%d invalid lines; summary %+v", len(bad), sum)
 	}
 	got := map[int]string{}
@@ -712,13 +713,13 @@ func TestInvalidInputLinesAreReportedWithTheirLineNumber(t *testing.T) {
 		}
 	}
 	if !strings.Contains(got[3], "not a JSON object") || !strings.Contains(got[4], "needs `state`") || !strings.Contains(got[5], "not a JSON object") ||
-		!strings.Contains(got[6], "not a JSON object") {
+		!strings.Contains(got[6], "not a JSON object") || !strings.Contains(got[7], "not a JSON object") {
 		t.Fatalf("reasons by line: %v", got)
 	}
 	ok := rows(t, out)
 	if len(ok) != 3 || func() bool {
 		for _, r := range ok {
-			if r.Line == 7 && string(r.ID) == `"last"` {
+			if r.Line == 8 && string(r.ID) == `"last"` {
 				return false
 			}
 		}

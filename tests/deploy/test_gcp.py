@@ -276,6 +276,31 @@ def test_project_is_required(offline):
         gcp.down("missing")
 
 
+def test_the_project_comes_from_gcloud_when_it_is_not_given(offline, monkeypatch):
+    """`gcloud config set project X`, as the runbook says, is enough. The first command once stopped at "--project is
+    required": only the flag and CLOUDSDK_CORE_PROJECT were read."""
+    recorder = gcp.subprocess.run
+
+    def run(cmd, **kw):
+        if cmd[:4] == ["gcloud", "config", "get-value", "project"]:
+            return subprocess.CompletedProcess(cmd, 0, stdout="my-proj\n", stderr="")
+        return recorder(cmd, **kw)
+
+    monkeypatch.setattr(gcp.subprocess, "run", run)
+    assert gcp.up("t", None, dry_run=True)["project"] == "my-proj"
+    assert gcp.group_up("f", "", dry_run=True)["project"] == "my-proj"
+    assert gcp.up("t2", "given", dry_run=True)["project"] == "given"  # the flag wins
+
+    monkeypatch.setattr(gcp.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, stdout="(unset)\n", stderr=""))
+    assert gcp._default_project() is None
+
+    def no_gcloud(cmd, **kw):
+        raise FileNotFoundError("gcloud")
+
+    monkeypatch.setattr(gcp.subprocess, "run", no_gcloud)
+    assert gcp._default_project() is None
+
+
 def test_group_dry_run_from_the_command_line(offline, capsys):
     cli.main(
         ["deploy", "gcp", "group", "up", "--project", "p", "--name", "f", "--regions", "us-central1,us-east1", "--max", "100", "--dry-run"]

@@ -186,7 +186,11 @@ def main(argv=None):
     gcp.add_argument("action", choices=["up", "down", "status", "list", "machines", "group"])
     gcp.add_argument("group_action", nargs="?", choices=["up", "down", "status"], help="after `group`: the fleet action")
     gcp.add_argument("--name", default="cvs-d1", help="deployment name (resource names, labels, state file)")
-    gcp.add_argument("--project", default=os.environ.get("CLOUDSDK_CORE_PROJECT"), help="GCP project id (default: CLOUDSDK_CORE_PROJECT)")
+    gcp.add_argument(
+        "--project",
+        default=os.environ.get("CLOUDSDK_CORE_PROJECT"),
+        help="GCP project id (default: CLOUDSDK_CORE_PROJECT, then the project gcloud is set to)",
+    )
     gcp.add_argument("--zone", default="us-central1-a", help="`up`: where the VM runs")
     gcp.add_argument("--regions", default="us-central1", help="`group up`: comma-separated regions, one autoscaling group in each")
     gcp.add_argument("--machine-type", help="one GPU per VM; see `cvs-d1 deploy gcp machines` (default a2-ultragpu-1g)")
