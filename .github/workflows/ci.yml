@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [master]
+    branches: [main, master]
     paths-ignore: [docs/**, reports/**, data/**, weights/**, "*.md"]
   pull_request:
     paths-ignore: [docs/**, reports/**, data/**, weights/**, "*.md"]
@@ -38,3 +38,33 @@ jobs:
           restore-keys: hf-
       - run: uv sync --group dev
       - run: uv run pytest -q
+
+  batch-tool:  # tools/cvs-d1-batch: standard library only, so there is no go.sum to cache
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/cvs-d1-batch
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"  # the oldest version go.mod allows
+          cache: false
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+
+  website:  # the build only: scripts/check-export.mjs still fails on 12 source links that use pre-rename file paths
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
