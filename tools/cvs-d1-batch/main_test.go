@@ -34,7 +34,7 @@ type server struct {
 	bodies   [][]byte
 	auth     []string
 	before   func(w http.ResponseWriter, r *http.Request, n int64) bool // true = it wrote the response itself
-	delay    time.Duration
+	delay    atomic.Int64                                               // nanoseconds each request takes; atomic: a test changes it while cut requests still run
 }
 
 func newServer(t *testing.T) *server {
@@ -50,8 +50,8 @@ func newServer(t *testing.T) *server {
 			}
 		}
 		body, _ := io.ReadAll(r.Body)
-		if s.delay > 0 {
-			time.Sleep(s.delay)
+		if d := time.Duration(s.delay.Load()); d > 0 {
+			time.Sleep(d)
 		}
 		if s.before != nil && s.before(w, r, n) {
 			return
@@ -532,7 +532,7 @@ func TestCtrlCFinishesWhatIsInFlightAndResumeDoesTheRest(t *testing.T) {
 	requestLines(t, in, "x", 2000)
 	drain := make(chan struct{})
 	var closed sync.Once
-	s.delay = time.Millisecond
+	s.delay.Store(int64(time.Millisecond))
 	s.before = func(w http.ResponseWriter, r *http.Request, n int64) bool {
 		if n == 300 {
 			closed.Do(func() { close(drain) })
@@ -560,7 +560,7 @@ func TestASecondCtrlCStopsNowAndResumeDoesTheRest(t *testing.T) {
 	s, dir := newServer(t), t.TempDir()
 	in, out := filepath.Join(dir, "in.jsonl"), filepath.Join(dir, "out.jsonl")
 	requestLines(t, in, "x", 400)
-	s.delay = 30 * time.Millisecond
+	s.delay.Store(int64(30 * time.Millisecond))
 	ctx, cancel := context.WithCancel(context.Background())
 	s.before = func(w http.ResponseWriter, r *http.Request, n int64) bool {
 		if n == 60 {
@@ -583,7 +583,7 @@ func TestASecondCtrlCStopsNowAndResumeDoesTheRest(t *testing.T) {
 			t.Fatalf("a line cut by the stop must be sent again: %+v", r)
 		}
 	}
-	s.delay = 0
+	s.delay.Store(0)
 	cfg := cfgFor(s, out, in)
 	cfg.Resume = true
 	mustRun(t, cfg, 0)
@@ -879,7 +879,7 @@ func TestTheToolBacksOffFromAFleetThatSaysItIsBusy(t *testing.T) {
 	s, dir := newServer(t), t.TempDir()
 	in, out := filepath.Join(dir, "in.jsonl"), filepath.Join(dir, "out.jsonl")
 	requestLines(t, in, "x", 1500)
-	s.delay = 2 * time.Millisecond
+	s.delay.Store(int64(2 * time.Millisecond))
 	var busy atomic.Int64
 	s.before = func(w http.ResponseWriter, r *http.Request, n int64) bool { // a fleet that can hold 6 requests at a time
 		if s.inflight.Load() > 6 {
@@ -893,21 +893,31 @@ func TestTheToolBacksOffFromAFleetThatSaysItIsBusy(t *testing.T) {
 	cfg.Concurrency, cfg.Start, cfg.Retries = 200, 8, 60
 	sum := mustRun(t, cfg, 0)
 	once(t, rows(t, out), map[string]int{in: 1500})
-	if sum.ConcurrencyFinal >= 100 || busy.Load() == 0 {
-		t.Fatalf("with a fleet that holds 6, the limit ended at %d of 200 (busy answers: %d)", sum.ConcurrencyFinal, busy.Load())
+	// Without backing off, 200 requests would press on a fleet that holds 6 and lines would run out of retries (the
+	// run above would not exit 0). With it, the number in flight stays near what the fleet holds. Measured under the
+	// race detector on 1, 2 and 20 CPUs: the tool's peak was 14 to 33, the server's 12 to 19, the final limit 13 to 21.
+	// The share of busy answers is not checked: this fake answers "busy" with no Retry-After, so that share follows
+	// the machine's speed (15% to 51% seen), while the real server sends Retry-After: 1.
+	if busy.Load() == 0 {
+		t.Fatal("the fleet never said it was busy: the test did not press on it")
 	}
-	if share := float64(busy.Load()) / float64(s.requests.Load()); share > 0.5 {
-		t.Fatalf("%.0f%% of the requests were refused as busy: the tool is not backing off", 100*share)
+	if sum.ConcurrencyFinal > 64 || sum.ConcurrencyPeak > 64 || s.peak.Load() > 64 {
+		t.Fatalf("with a fleet that holds 6: limit ended at %d, peaked at %d, the server saw %d at once (all of 200); want each at most 64",
+			sum.ConcurrencyFinal, sum.ConcurrencyPeak, s.peak.Load())
 	}
 
 	s2 := newServer(t)
-	s2.delay = 2 * time.Millisecond
+	s2.delay.Store(int64(10 * time.Millisecond))
 	out2 := filepath.Join(dir, "out2.jsonl")
 	cfg = cfgFor(s2, out2, in)
 	cfg.Concurrency, cfg.Start = 40, 2
 	sum = mustRun(t, cfg, 0) // a fleet that is never busy: the limit climbs to -concurrency
-	if sum.ConcurrencyFinal != 40 || sum.ConcurrencyPeak < 30 || s2.peak.Load() > 40 {
-		t.Fatalf("limit ended at %d, peak %d, server saw %d", sum.ConcurrencyFinal, sum.ConcurrencyPeak, s2.peak.Load())
+	// The limit itself is exact: it ends at -concurrency and the server never sees more than that at once. How many
+	// requests are in flight at the peak follows the machine's speed (a fast one answers before the next is sent), so
+	// the peak is only required to pass the starting limit, which shows the higher limit was used.
+	if sum.ConcurrencyFinal != 40 || sum.ConcurrencyPeak <= cfg.Start || sum.ConcurrencyPeak > 40 || s2.peak.Load() > 40 {
+		t.Fatalf("with a fleet that is never busy: limit ended at %d (want 40), peaked at %d in flight (want above %d, at most 40), the server saw %d at once (want at most 40)",
+			sum.ConcurrencyFinal, sum.ConcurrencyPeak, cfg.Start, s2.peak.Load())
 	}
 }
 
