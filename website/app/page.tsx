@@ -338,9 +338,10 @@ export default function Home() {
             <span>to your first call.</span>
           </h2>
           <p className="section-description">
-            A lightweight Python SDK. One GPU to serve. Docker and an AWS
-            deployment command, with practical guides for Runpod and Google
-            Cloud.
+            A lightweight Python SDK. One GPU to serve. Docker, deployment
+            commands for AWS and Google Cloud (one VM or an autoscaling
+            fleet), a batch tool for large workloads, and a practical guide
+            for Runpod.
           </p>
           <div className="deploy-links">
             {[
@@ -349,6 +350,7 @@ export default function Home() {
               ["AWS", "/docs/aws/"],
               ["Runpod", "/docs/runpod/"],
               ["Google Cloud", "/docs/gcp/"],
+              ["Batch tool", "/docs/batch/"],
             ].map(([n, l]) => (
               <Link key={n} href={l}>
                 {n}

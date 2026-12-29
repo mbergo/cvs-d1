@@ -65,7 +65,13 @@ export const docPages = [
     slug: "gcp",
     title: "Google Cloud",
     group: "DEPLOY",
-    description: "Serve on a GPU-backed Compute Engine VM.",
+    description: "One GPU VM, or an autoscaling fleet behind one address.",
+  },
+  {
+    slug: "batch",
+    title: "Batch tool",
+    group: "DEPLOY",
+    description: "Send millions of JSONL lines through a server or fleet.",
   },
   {
     slug: "operations",

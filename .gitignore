@@ -19,3 +19,6 @@ data/all.jsonl.gz
 /data/eval_images_heldout.jsonl
 /data/ova/eval_images_heldout.jsonl
 /data/ova/eval2_rev.jsonl
+
+# the Go batch tool, built in place
+/tools/cvs-d1-batch/cvs-d1-batch

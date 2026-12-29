@@ -128,11 +128,15 @@ class Store:
         return self.dir / f"{fid}.train.jsonl"
 
 
-def run_training(job: FineTuningJob, train: Path, val: Path | None, init: str, run_dir: Path, log: Path) -> subprocess.Popen:
-    """Start `cvs-d1 finetune|rlcd` for a job; returns the process (its exit code decides the job's status)."""
+def run_training(
+    job: FineTuningJob, train: Path, val: Path | None, init: str | None, run_dir: Path, log: Path, base: str | None = None
+) -> subprocess.Popen:
+    """Start `cvs-d1 finetune|rlcd` for a job; returns the process (its exit code decides the job's status). Without an
+    `init` adapter (a server on a bare base) a supervised job starts a new LoRA on `base`."""
     hp = job.method.hyperparameters
     cmd = [sys.executable, "-m", "cvs_d1.cli", "finetune" if job.method.type == "supervised" else "rlcd"]
-    cmd += ["--data", str(train), "--out", str(run_dir), "--init", init]
+    cmd += ["--data", str(train), "--out", str(run_dir)]
+    cmd += ["--init", init] if init else ["--base", base] if base else []
     cmd += ["--epochs", str(hp.epochs)] if hp.epochs else []
     cmd += ["--val", str(val)] if val else []
     cmd += ["--lr", str(hp.learning_rate)] if hp.learning_rate else []
@@ -146,8 +150,11 @@ def run_training(job: FineTuningJob, train: Path, val: Path | None, init: str, r
 class Jobs:
     """A FIFO of fine-tuning jobs run by one worker thread. `on_model(name, adapter_path)` hears about new models."""
 
-    def __init__(self, home: Path, store: Store, base_model: str, init_adapter: str, on_model: Callable | None = None, runner=None):
+    def __init__(
+        self, home: Path, store: Store, base_model: str, init_adapter: str | None, on_model: Callable | None = None, runner=None, base=None
+    ):
         self.dir, self.store, self.base_model, self.init = home / "jobs", store, base_model, init_adapter
+        self.base = base  # the base checkpoint a job trains on when the server has no adapter to continue from
         self.dir.mkdir(parents=True, exist_ok=True)
         self.on_model, self.runner = on_model or (lambda name, path: None), runner or run_training
         self.lock, self.wake, self.procs = threading.Lock(), threading.Event(), {}
@@ -174,6 +181,13 @@ class Jobs:
     def create(self, req: FineTuningJobRequest) -> FineTuningJob:
         if req.model != self.base_model:
             raise FineTuningError(404, "not_found_error", f"fine-tune '{self.base_model}'; got '{req.model}'", "model")
+        if req.method.type == "rlcd" and not self.init:
+            raise FineTuningError(
+                400,
+                "invalid_request_error",
+                "rlcd continues from a fine-tuned adapter and this server serves a bare base: run a supervised job, then serve its adapter",
+                "method",
+            )
         self.store.training_path(req.training_file)
         if req.validation_file:
             self.store.training_path(req.validation_file)
@@ -243,7 +257,8 @@ class Jobs:
             if self.get(job.id).status != "queued":
                 return
             val = self.store.training_path(job.validation_file) if job.validation_file else None
-            proc = self.runner(job, self.store.training_path(job.training_file), val, self.init, d / "run", d / "train.log")
+            extra = {} if self.init or not self.base else {"base": self.base}
+            proc = self.runner(job, self.store.training_path(job.training_file), val, self.init, d / "run", d / "train.log", **extra)
             self.procs[job.id] = proc
             self._save(job.model_copy(update={"status": "running"}))
         self._event(job.id, "running")

@@ -65,6 +65,7 @@ for (const route of [
     "aws",
     "runpod",
     "gcp",
+    "batch",
     "operations",
   ].map((x) => `docs/${x}/index.html`),
 ])

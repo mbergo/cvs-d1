@@ -63,6 +63,7 @@ A **24 GB NVIDIA GPU, 16–32 GB host RAM and 50 GB free disk** is a practical s
 | `pip install "cvs-d1[serve,gpu]"` | the model server (`gpu`: fast kernels on Linux CUDA) |
 | `pip install "cvs-d1[train]"` | `cvs-d1 finetune` and `cvs-d1 rlcd` |
 | `pip install "cvs-d1[deploy]"` | `cvs-d1 deploy aws` |
+| no extra (needs the `gcloud` CLI) | `cvs-d1 deploy gcp`: one VM or an autoscaling fleet ([docs/deploy.md](docs/deploy.md)) |
 
 ### 2a. Already using Jev? Change two environment variables
 

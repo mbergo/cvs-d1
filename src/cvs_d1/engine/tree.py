@@ -383,7 +383,7 @@ class TreeServer:
             )
         if merge and adapter and not (quantize or quantized_model):  # "" = bare base (zero-shot control); quantized models are merged
             self.sc.model = self.sc.model.merge_and_unload()
-        self.merged, self.adapters = merge, {"default": str(adapter)}
+        self.merged, self.adapters, self.bare = merge, {"default": str(adapter)}, not adapter
         self.tokenizer, self.device, self.max_batch_tokens = self.sc.tokenizer, self.sc.device, max_batch_tokens
         self.meta = self.sc.meta | {
             "adapter_merged": merge,
@@ -399,10 +399,19 @@ class TreeServer:
         if name not in self.adapters:
             self.sc.model.load_adapter(path, adapter_name=name)
             self.adapters[name] = str(path)
+            self.set_adapter("default")  # loading selects the new adapter: keep answering as before until a request names it
 
     def set_adapter(self, name: str = "default"):
-        if not self.merged:
-            self.sc.model.set_adapter(name)
+        """Select a loaded LoRA. On a bare base (no adapter at start) "default" is the base itself: adapters off."""
+        if self.merged:
+            return
+        if getattr(self, "bare", False) and name == "default":
+            if len(self.adapters) > 1:
+                self.sc.model.disable_adapters()
+            return
+        if getattr(self, "bare", False):
+            self.sc.model.enable_adapters()
+        self.sc.model.set_adapter(name)
 
     @torch.inference_mode()
     def warm_kernels(self):

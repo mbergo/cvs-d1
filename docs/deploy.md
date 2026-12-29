@@ -76,6 +76,47 @@ trials), `--ssh` (a key pair and port 22 from your IP, to read `/var/log/cvs-d1-
 
 There is no pause: `down` terminates the box and billing stops; `up` builds a fresh one.
 
+## GCP, one command
+
+Needs the `gcloud` CLI logged in to a project with GPU quota; no cloud library is installed. Step by step, with what
+to do when something fails: [GCP runbook](gcp_runbook.md).
+
+```bash
+cvs-d1 deploy gcp machines                                                    # one GPU per machine type
+cvs-d1 deploy gcp up --name prod --base gemma-4-e4b --accelerator a100 --dry-run   # print the gcloud commands, create nothing
+cvs-d1 deploy gcp up --name prod --base gemma-4-e4b --accelerator a100       # one VM: prints the endpoint and a new API key
+cvs-d1 deploy gcp status --name prod
+cvs-d1 deploy gcp down --name prod
+cvs-d1 deploy gcp group up --name fleet --regions us-central1,us-east1 --min 2 --max 100   # a fleet behind one address
+cvs-d1 deploy gcp group status --name fleet
+cvs-d1 deploy gcp group down --name fleet
+```
+
+`up` starts Google's Deep Learning VM image, uploads this repository's source at `--ref` (default `HEAD`; it must be
+committed) to a bucket of the project, installs it on first boot, pre-downloads the base and runs `cvs-d1 serve` as a
+systemd service on port 8000 behind the key. `--base` is `gemma-4-e4b` (default), `gemma-4-12b`, `gemma-4-26b-a4b`
+or a Hugging Face id; the command refuses a base that does not fit the machine's GPU memory. `--adapter gs://...`
+serves a LoRA on top of the base; `--fine-tuning` adds the fine-tuning routes (one VM only).
+
+| machine type | GPU | $/h (us-central1, on demand, read 2026-12-28) | for |
+|---|---|---|---|
+| `g2-standard-8` | L4, 24 GB | see Google's pricing page | the cheapest GPU, and the easiest quota to get in bulk |
+| `a2-highgpu-1g` | A100, 40 GB | 3.673 | mid-size bases, longer texts |
+| `a2-ultragpu-1g` (default) | A100, 80 GB | 5.069 | every base fits, long texts, fine-tuning next to serving |
+| `a3-highgpu-1g` | H100, 80 GB | see Google's pricing page | fastest; sold as Spot only with one GPU: add `--spot` |
+
+`group up` creates one autoscaling managed instance group per region, all behind one global HTTP load balancer.
+Each group holds `--min` to `--max` VMs, one GPU each, and grows when its VMs pass `--target` (default 0.7) of
+`--rps-per-instance`, the request rate one VM is trusted with: measure it on a single VM first. Capacity grows by
+adding VMs and regions, never GPUs per VM. The VMs accept traffic only from the load balancer.
+
+To send a large JSONL workload to a VM or a fleet: [`tools/cvs-d1-batch`](../tools/cvs-d1-batch/README.md), one Go
+binary that streams the files, retries, follows the fleet's capacity and resumes after a stop.
+
+What was run for real (2026-12-28, a project without GPU quota): every command of `up`, `group up` and `group down`
+was accepted by Google; a two-region fleet was created and removed; a launch refused for quota left nothing behind.
+No VM with a GPU has started yet, so the boot script and a request served through the balancer are not proven.
+
 ## Fine-tuning on the server
 
 `cvs-d1 serve --fine-tuning` (or `cvs-d1 deploy aws up --fine-tuning`) adds the

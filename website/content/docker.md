@@ -5,8 +5,8 @@ Use a Linux NVIDIA GPU host with Docker and the [NVIDIA Container Toolkit](https
 Clone the repository and fetch the real adapter files. Git LFS pointers cannot be used as weights.
 
 ```bash
-git clone https://github.com/Jwuthri/SelfJev.git
-cd CvsD1
+git clone https://github.com/mbergo/cvs-d1.git
+cd cvs-d1
 git lfs install
 git lfs pull --include "weights/cvs_d1_4b_vision/*"
 docker build -f deploy/Dockerfile -t cvs-d1 .

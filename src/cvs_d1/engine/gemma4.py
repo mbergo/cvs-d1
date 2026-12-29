@@ -22,7 +22,7 @@ from ..core.schemas import InputTooLong, ValidationError, is_image
 from .qwen35 import INSTRUCTION, place_model
 from .tree import leaf_paths
 
-BASES = {"gemma-4-e4b": "google/gemma-4-E4B-it", "gemma-4-26b-a4b": "google/gemma-4-26B-A4B"}
+BASES = {"gemma-4-e4b": "google/gemma-4-E4B-it", "gemma-4-12b": "google/gemma-4-12B-it", "gemma-4-26b-a4b": "google/gemma-4-26B-A4B"}
 DEFAULT_BASE = "gemma-4-e4b"
 
 

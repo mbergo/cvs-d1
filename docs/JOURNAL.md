@@ -83,6 +83,41 @@ The tree and custom-model GPU runs and the unknown boxes are not in this table y
 
 ## Log
 
+### 2026-12-28: `cvs-d1 deploy gcp` (one VM, and an autoscaling fleet), the Go batch tool, 12B as a base; no GPU ever ran
+
+- **What** (Claude, at the user's request, branch `feat/gcp-fleet`): `src/cvs_d1/deploy/gcp.py` and
+  `cvs-d1 deploy gcp up|down|status|list|machines` (one VM, one GPU) and `cvs-d1 deploy gcp group up|down|status` (one
+  autoscaling managed instance group per region behind one global HTTP load balancer, scaling on the balancer's request
+  rate). Every step is a `gcloud` command; `--dry-run` prints them. `tools/cvs-d1-batch` (Go, standard library): JSONL
+  files of any size to a server or fleet, parallel, adapts to busy answers, retries, resumes. `gemma-4-12b` is a base
+  alias (`google/gemma-4-12B-it`). `scripts/train/gemma_e4b.sh` takes the base as its 4th argument and `MAX_LENGTH`
+  from the environment.
+- **Why**: the planned run is a LoRA per Gemma base on a multi-GPU box, then a fleet serving a JSONL workload of
+  millions of lines. Steps and failure table: [gcp_runbook.md](gcp_runbook.md).
+- **Server changes that came with it**: a server started on a bare base (no adapter) now keeps answering with the bare
+  base after a fine-tuned adapter is loaded next to it (`TreeServer.set_adapter`), and a supervised fine-tuning job on
+  such a server starts a new LoRA on that base instead of failing for the missing `--init`; an RLCD job there is
+  refused with the reason (`server/finetuning.py`).
+- **Run for real**, on a GCP project without GPU quota (`GPUS_ALL_REGIONS` = 0), 2026-12-28: the bucket and source
+  upload, the firewall rule, and a whole two-region fleet (template, health check, backend service, both regional
+  groups with autoscalers, URL map, proxy, address) were created and removed; `group down` after a `group up` that
+  failed halfway removed what existed; `up` was refused with `QUOTA_EXCEEDED` and left nothing behind. Three bugs found
+  there and fixed: a regional group needs `--target-distribution-shape=ANY` for a GPU machine type; a command cut by a
+  dropped connection is retried; `down` keeps the state file when a delete fails.
+- **NOT run**: no VM with a GPU started, so the boot script, a healthy backend, a request through the balancer and
+  every speed are unproven. No Gemma LoRA was trained. 12B and 26B were never loaded: their memory figures are
+  2 bytes per weight plus room for activations.
+- **Tests**: `uv run pytest` 133 passed, 3 skipped (the new ones: `tests/deploy/test_gcp.py`, `tests/tools/`, the
+  second runs the Go binary against the real HTTP server with the fake scorer); `go test -race ./tools/cvs-d1-batch`
+  passes (a server that fails on purpose: busy, dropped connections, wrong key, cut results file, Ctrl-C, resume).
+- **Guard added after reading the deploy path**: the VM runs the commit named by `--ref`, so `up` stops when files the
+  server needs have uncommitted changes. `LICENSE` must be tracked for `--ref HEAD` to pack.
+- **Website**: `content/gcp.md` rewritten (it said there was no GCP command), `content/batch.md` added, the two
+  `git clone` commands point at this repository. `npm run build` passes; `scripts/check-export.mjs` still reports 12
+  source links that name files by their pre-rename paths (they were failing before this change; not touched).
+- **Cost**: no VM ran. The balancer resources existed for minutes; the amount was not read from the bill.
+- **Verdict**: code and commands are ready to try on a project with GPU quota; the first VM there is the real test.
+
 ### 2026-12-27: Gemma 4 E4B measured as the non-Qwen base; deploy and training files added, none of them run
 
 - **Measured** (Claude, at the user's request), on a private Hugging Face ZeroGPU Space, the 398 questions of

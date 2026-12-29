@@ -67,7 +67,8 @@ def _model_args(p):
         "--adapter", default=DEFAULT_ADAPTER, help=f"LoRA adapter dir or Hugging Face repo (default {DEFAULT_ADAPTER}, else {HUB_ADAPTER})"
     )
     p.add_argument(
-        "--base", help="base model: gemma-4-e4b, gemma-4-26b-a4b or a Hugging Face id (default: the adapter's own base, else Qwen3.5-4B)"
+        "--base",
+        help="base model: gemma-4-e4b, gemma-4-12b, gemma-4-26b-a4b or a Hugging Face id (default: the adapter's base, else Qwen3.5-4B)",
     )
     p.add_argument(
         "--engine",
@@ -93,7 +94,8 @@ def _finetune_args(p, rlcd=False):
     p.add_argument("--out", required=True, help="run directory: adapter/, adapter_last/, train_meta.json")
     p.add_argument("--init", required=rlcd, help=f"adapter to start from, e.g. {DEFAULT_ADAPTER}" + (" or a finetune run" if rlcd else ""))
     p.add_argument(
-        "--base", help="base model: gemma-4-e4b, gemma-4-26b-a4b or a Hugging Face id (default: the adapter's own base, else Qwen3.5-4B)"
+        "--base",
+        help="base model: gemma-4-e4b, gemma-4-12b, gemma-4-26b-a4b or a Hugging Face id (default: the adapter's base, else Qwen3.5-4B)",
     )
     p.add_argument("--no-options-in-question", action="store_true", help="do not list every option in the question text")
     p.add_argument("--epochs", type=int, help="default: 1, or enough for 10 optimizer steps on small data (at most 10)")
@@ -166,7 +168,7 @@ def main(argv=None):
     p = sub.add_parser("merge", help="merge a LoRA adapter into Qwen3.5-4B for --engine vllm")
     p.add_argument("--adapter", default=DEFAULT_ADAPTER)
     p.add_argument("--out", required=True)
-    p = sub.add_parser("deploy", help="deploy a server: `cvs-d1 deploy aws up|down|status|list|machines`")
+    p = sub.add_parser("deploy", help="deploy a server: `cvs-d1 deploy aws|gcp up|down|status|list|machines`, `cvs-d1 deploy gcp group up`")
     dsub = p.add_subparsers(dest="provider", required=True)
     aws = dsub.add_parser("aws", help="an EC2 GPU box running `cvs-d1 serve` (pip install cvs-d1[deploy])")
     aws.add_argument("action", choices=["up", "down", "status", "list", "machines"])
@@ -180,13 +182,45 @@ def main(argv=None):
     aws.add_argument("--ssh", action="store_true", help="also a key pair and port 22 from this machine, for debugging")
     aws.add_argument("--no-wait", action="store_true", help="return once the instance runs, before the server is ready")
     aws.add_argument("--fine-tuning", action="store_true", help="also serve the fine-tuning routes (jobs train on the box: 48 GB GPU)")
+    gcp = dsub.add_parser("gcp", help="a Compute Engine GPU VM, or a load-balanced autoscaling fleet of them (needs the gcloud CLI)")
+    gcp.add_argument("action", choices=["up", "down", "status", "list", "machines", "group"])
+    gcp.add_argument("group_action", nargs="?", choices=["up", "down", "status"], help="after `group`: the fleet action")
+    gcp.add_argument("--name", default="cvs-d1", help="deployment name (resource names, labels, state file)")
+    gcp.add_argument("--project", default=os.environ.get("CLOUDSDK_CORE_PROJECT"), help="GCP project id (default: CLOUDSDK_CORE_PROJECT)")
+    gcp.add_argument("--zone", default="us-central1-a", help="`up`: where the VM runs")
+    gcp.add_argument("--regions", default="us-central1", help="`group up`: comma-separated regions, one autoscaling group in each")
+    gcp.add_argument("--machine-type", help="one GPU per VM; see `cvs-d1 deploy gcp machines` (default a2-ultragpu-1g)")
+    gcp.add_argument(
+        "--accelerator", choices=["l4", "a100", "h100"], help="the GPU; picks its default machine type when --machine-type is absent"
+    )
+    gcp.add_argument("--size", help=argparse.SUPPRESS)  # forte | lobisomem | marcus
+    gcp.add_argument("--base", default="gemma-4-e4b", help="base model: gemma-4-e4b, gemma-4-12b, gemma-4-26b-a4b or a Hugging Face id")
+    gcp.add_argument("--adapter", help="a gs:// folder with a LoRA to serve on top of the base (default: the bare base)")
+    gcp.add_argument(
+        "--fine-tuning", action="store_true", help="`up`: also serve the fine-tuning routes (jobs train on the VM, next to serving)"
+    )
+    gcp.add_argument("--min", type=int, default=2, help="`group up`: fewest VMs per region")
+    gcp.add_argument("--max", type=int, default=6, help="`group up`: most VMs per region")
+    gcp.add_argument(
+        "--target", type=float, default=0.7, help="`group up`: grow a group when its VMs pass this share of --rps-per-instance"
+    )
+    gcp.add_argument(
+        "--rps-per-instance", type=float, default=8.0, help="`group up`: requests per second one VM is trusted with (measure it)"
+    )
+    gcp.add_argument("--allow-cidr", default="0.0.0.0/0", help="`up`: who may reach the API port (the API key still applies)")
+    gcp.add_argument("--ref", default="HEAD", help="git ref of this repository to deploy")
+    gcp.add_argument("--bucket", help="gs:// bucket for the source archive (default gs://<project>-cvs-d1, created if missing)")
+    gcp.add_argument("--models-from", help="gs:// copy of a Hugging Face cache, for networks that cannot reach huggingface.co")
+    gcp.add_argument("--api-key", help="default: a new random key, printed once and kept in the state file")
+    gcp.add_argument("--max-hours", type=float, help="`up`: delete the VM after this many hours (a cost cap for trials)")
+    gcp.add_argument("--spot", action="store_true", help="Spot VMs: cheaper, can be reclaimed at any time")
+    gcp.add_argument("--no-wait", action="store_true", help="return once the resources exist, before the server is ready")
+    gcp.add_argument("--dry-run", action="store_true", help="print the gcloud commands and create nothing")
     a = ap.parse_args(argv)
     try:
-        if "gemma" in (getattr(a, "base", None) or "").lower() and getattr(a, "adapter", None) == DEFAULT_ADAPTER:
+        if a.cmd != "deploy" and "gemma" in (getattr(a, "base", None) or "").lower() and getattr(a, "adapter", None) == DEFAULT_ADAPTER:
             a.adapter = None  # the default adapter is a Qwen3.5 LoRA: a Gemma base without --adapter is the bare base
-            if getattr(a, "fine_tuning", False):
-                raise SystemExit("--fine-tuning on a Gemma base needs --adapter (jobs continue from the served adapter)")
-        for k in ("adapter", "init"):
+        for k in () if a.cmd == "deploy" else ("adapter", "init"):  # deploy's --adapter is a gs:// folder for the VM
             own = getattr(a, "engine", "tree") in ("vllm", "ollama") or getattr(
                 a, "quantized_model", None
             )  # these take their own model flags
@@ -254,6 +288,8 @@ def _run(a):
         train(a.cmd, a.data, a.out, val=a.val, init=a.init, options_in_question=not a.no_options_in_question, epochs=a.epochs, lr=a.lr,
               lora_r=a.lora_r, max_length=a.max_length, batch_tokens=a.batch_tokens, grad_accum=a.grad_accum, eval_every=a.eval_every,
               seed=a.seed, soft_weight=a.soft_weight, base=a.base, **extra)  # fmt: skip
+    elif a.cmd == "deploy" and a.provider == "gcp":
+        _deploy_gcp(a)
     elif a.cmd == "deploy":
         from .deploy import aws
 
@@ -279,6 +315,46 @@ def _run(a):
 
         merge(a.adapter, a.out)
         print(f"merged -> {a.out}")
+
+
+def _deploy_gcp(a):
+    import shlex
+
+    from .deploy import gcp
+
+    show = lambda rec: {k: v for k, v in rec.items() if k != "commands"}
+    if a.action == "machines":
+        for k, (gpu, _, _, price, use) in gcp.MACHINES.items():
+            print(f"{k:15s} {gpu:15s} {f'${price:.3f}/h' if price else 'see pricing':12s} {use}")
+        return
+    if a.action == "list":
+        keep = ("name", "kind", "project", "machine_type", "endpoint")
+        print(json.dumps([{k: r.get(k) for k in keep} for r in gcp.listing()], indent=2))
+        return
+    common = {
+        "machine_type": a.machine_type, "accelerator": a.accelerator, "size": a.size, "base": a.base, "adapter": a.adapter,
+        "ref": a.ref, "api_key": a.api_key, "hf_token": os.environ.get("HF_TOKEN"), "models_from": a.models_from,
+        "bucket": a.bucket, "spot": a.spot, "wait": not a.no_wait, "dry_run": a.dry_run,
+    }  # fmt: skip
+    if a.action == "group":
+        if not a.group_action:
+            raise SystemExit("cvs-d1 deploy gcp group up|down|status")
+        if a.group_action == "up":
+            rec = gcp.group_up(a.name, a.project, a.regions.split(","), a.min, a.max, a.target, a.rps_per_instance, **common)
+        elif a.group_action == "down":
+            rec = gcp.group_down(a.name, a.dry_run)
+        else:
+            rec = gcp.group_status(a.name)
+    elif a.action == "up":
+        rec = gcp.up(a.name, a.project, a.zone, fine_tuning=a.fine_tuning, allow_cidr=a.allow_cidr, max_hours=a.max_hours, **common)
+    elif a.action == "down":
+        rec = gcp.down(a.name, a.dry_run)
+    else:
+        rec = gcp.status(a.name)
+    if a.dry_run:
+        print("\n".join(shlex.join(c) for c in rec["commands"]))
+    else:
+        print(json.dumps(show(rec), indent=2, default=str))
 
 
 if __name__ == "__main__":

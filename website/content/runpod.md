@@ -12,8 +12,8 @@ Connect using the Pod’s SSH instructions. Install Git LFS and uv if your templ
 
 ```bash
 cd /workspace
-git clone https://github.com/Jwuthri/SelfJev.git
-cd CvsD1
+git clone https://github.com/mbergo/cvs-d1.git
+cd cvs-d1
 git lfs install
 git lfs pull --include "weights/cvs_d1_4b_vision/*"
 export HF_HOME=/workspace/huggingface

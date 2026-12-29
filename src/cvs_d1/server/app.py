@@ -205,7 +205,9 @@ def create_app(
 
     if fine_tuning_home is not None:
         store = Store(Path(fine_tuning_home))
-        jobs = Jobs(Path(fine_tuning_home), store, model_name, init_adapter or scorer.meta.get("adapter"), register)
+        jobs = Jobs(
+            Path(fine_tuning_home), store, model_name, init_adapter or scorer.meta.get("adapter"), register, base=scorer.meta.get("model")
+        )
         app.include_router(router(store, jobs))
     return app
 
